@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>數列規律分析器 | Sequence Logic Analyzer</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&family=Playfair+Display:ital,wght@0,700;1,400&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&display=swap');
+        @import url('https://fonts.cdnfonts.com/css/computer-modern-serif');
+
+        :root {
+            --glass-bg: rgba(255, 255, 255, 0.95);
+            --glass-border: rgba(255, 255, 255, 0.6);
+            --text-main: #2d3436;
+            --accent: #0984e3; 
+        }
+
+        body {
+            margin: 0; padding: 0; min-height: 100vh;
+            display: flex; justify-content: center; align-items: center;
+            font-family: 'Inter', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+            color: var(--text-main);
+            background: url('https://images.unsplash.com/photo-1635070041078-e363dbe005cb?q=80&w=2560&auto=format&fit=crop') no-repeat center center fixed;
+            background-size: cover;
+            overflow-y: auto;
+        }
+
+        body::before {
+            content: ''; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.1); backdrop-filter: blur(4px); z-index: -1;
+        }
+
+        .card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            padding: 2.5rem; border-radius: 16px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+            border: 1px solid var(--glass-border);
+            width: 90%; max-width: 650px;
+            position: relative;
+            z-index: 10;
+            margin: 40px 0;
+            transition: all 0.3s ease;
+        }
+
+        h1 {
+            font-family: 'Microsoft JhengHei', sans-serif;
+            margin: 0 0 0.5rem 0; font-size: 1.8rem; text-align: center; color: #2d3436; font-weight: 700;
+        }
+
+        .subtitle {
+            text-align: center; color: #636e72; font-size: 0.95rem; margin-bottom: 2rem; font-weight: 400;
+        }
+
+        /* === 設定與輸入區域 === */
+        .setup-area {
+            display: flex; gap: 10px; align-items: center; justify-content: center;
+            margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px dashed #b2bec3;
+        }
+
+        .setup-input {
+            width: 80px; text-align: center; padding: 8px; border-radius: 6px; border: 1px solid #b2bec3;
+        }
+
+        .setup-btn {
+            width: auto; padding: 8px 16px; background: #636e72; font-size: 0.9rem; border: none; color: white; border-radius: 6px; cursor: pointer;
+        }
+        .setup-btn:hover { background: #2d3436; }
+
+        .input-grid {
+            display: grid; 
+            grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); 
+            gap: 15px; margin-bottom: 25px;
+            transition: all 0.3s;
+        }
+
+        .input-wrapper { animation: fadeIn 0.4s ease-out; }
+        
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .input-wrapper label {
+            display: block; text-align: center; font-size: 0.85rem; margin-bottom: 6px; color: #444; font-weight: 600;
+        }
+
+        input[type="number"] {
+            width: 100%; box-sizing: border-box; padding: 10px;
+            border: 1px solid #b2bec3; border-radius: 6px;
+            text-align: center; font-size: 1.1rem; background: #fff;
+            transition: all 0.2s; font-family: 'Inter', sans-serif;
+        }
+
+        input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(9, 132, 227, 0.15); }
+
+        /* === 按鈕 === */
+        .action-btn {
+            width: 100%; padding: 14px; background: var(--accent); color: white;
+            border: none; border-radius: 6px; font-size: 1rem; font-weight: 500;
+            cursor: pointer; transition: all 0.2s; position: relative; overflow: hidden;
+        }
+        .action-btn:hover { background: #0069d9; }
+        .action-btn:disabled { background: #b2bec3; cursor: wait; }
+        .hidden { display: none; }
+
+        /* === 進度條特效 === */
+        #loading-overlay { display: none; margin-top: 25px; position: relative; height: 60px; }
+
+        .loading-text {
+            text-align: left; padding-left: 5px; font-size: 0.85rem; color: #2d3436; 
+            margin-bottom: 8px; font-family: 'Fira Code', monospace; height: 1.2em;
+            display: flex; align-items: center;
+        }
+        
+        .cursor {
+            display: inline-block; width: 8px; height: 15px; background-color: var(--accent);
+            margin-left: 5px; animation: blink 0.8s infinite;
+        }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+        .progress-container {
+            width: 100%; height: 8px; background-color: #dfe6e9;
+            border-radius: 4px; overflow: hidden; position: relative;
+        }
+
+        .progress-bar {
+            width: 0%; height: 100%; 
+            background: linear-gradient(90deg, #0984e3, #74b9ff);
+            border-radius: 4px;
+            transition: width 5s cubic-bezier(0.22, 1, 0.36, 1);
+            position: relative;
+        }
+
+        .math-particle {
+            position: absolute; color: var(--accent); font-family: 'Computer Modern Serif', serif;
+            font-weight: bold; pointer-events: none; user-select: none;
+            will-change: transform, opacity; animation: floatComplex 1.8s ease-out forwards;
+        }
+        @keyframes floatComplex {
+            0% { transform: translateY(0) rotate(0deg) scale(0.5); opacity: 0; }
+            20% { opacity: 0.8; }
+            100% { transform: translateY(-50px) rotate(45deg) scale(1.1); opacity: 0; }
+        }
+
+        /* === 結果區 === */
+        #result-area {
+            margin-top: 2rem; display: none;
+            border-top: 1px solid #dfe6e9; padding-top: 1.5rem;
+            animation: slideDown 0.5s ease-out;
+        }
+        @keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .formula-display {
+            display: flex; justify-content: center; align-items: center; flex-wrap: wrap;
+            font-family: 'Times New Roman', Times, serif; font-size: 1.4rem; margin: 25px 0; color: #000;
+            line-height: 2.5; 
+        }
+
+        .term { 
+            display: inline-flex; align-items: center; margin: 0 4px; height: 100%;
+        }
+
+        .operator { margin: 0 8px; font-weight: normal; }
+
+        /* 分數結構 (Stacked Fraction) */
+        .fraction { 
+            display: inline-flex; flex-direction: column; text-align: center; 
+            vertical-align: middle; font-size: 0.9em; margin: 0 2px;
+        }
+        
+        .numerator { 
+            border-bottom: 1.5px solid #000; padding: 0 3px; display: block; padding-bottom: 1px;
+        }
+        
+        .denominator { 
+            padding: 0 3px; display: block; padding-top: 1px;
+        }
+
+        .variable { 
+            font-style: italic; margin-left: 3px; font-family: 'Times New Roman', Times, serif;
+        }
+        
+        sup { 
+            font-size: 0.65em; vertical-align: super; margin-left: 1px;
+        }
+
+        table {
+            width: 100%; border-collapse: collapse; background: #f8f9fa;
+            border-radius: 6px; overflow: hidden; margin-top: 15px; border: 1px solid #dfe6e9;
+        }
+        th, td { padding: 10px; text-align: center; border-bottom: 1px solid #dfe6e9; font-size: 0.95rem; }
+        th { background: #e9ecef; color: #495057; font-weight: 600; }
+        .target-row { background: #e8f4fd; color: #000; font-weight: 600; }
+        .target-val { color: #d63031; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h1>數列規律分析器</h1>
+    <div class="subtitle">Sequence Logic Analyzer v5.1</div>
+    
+    <div class="setup-area">
+        <label style="font-size: 0.9rem; font-weight: 600;">請問有幾個已知數字？</label>
+        <input type="number" id="input-count" class="setup-input" value="3" min="1" max="15">
+        <button class="action-btn setup-btn" onclick="generateFields()">生成輸入欄位</button>
+    </div>
+
+    <div id="dynamic-inputs" class="input-grid">
+        </div>
+
+    <button id="calc-btn" class="action-btn hidden" onclick="startProcess()">分析數列並預測下一項</button>
+
+    <div id="loading-overlay">
+        <div class="loading-text"><span id="typewriter-text"></span><span class="cursor"></span></div>
+        <div class="progress-container"><div class="progress-bar" id="progress-fill"></div></div>
+        <div id="particles-container" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none;"></div>
+    </div>
+
+    <div id="result-area">
+        <div style="text-align:left; font-size:0.9rem; color:#636e72; font-weight: 600; margin-bottom: 10px;">
+            分析結果 (Lagrange Polynomial Model)：
+        </div>
+        
+        <div id="formula" class="formula-display"></div>
+
+        <table>
+            <thead>
+                <tr><th>變數 (x)</th><th>數值 (y)</th></tr>
+            </thead>
+            <tbody id="res-table"></tbody>
+        </table>
+        
+        <div style="margin-top: 15px; font-size: 0.8rem; color: #b2bec3; text-align: center;">
+            *系統已透過高斯消去法計算出該數列的唯一通解 (Exact Fraction Solution)。
+        </div>
+    </div>
+</div>
+
+<script>
+    // === 數學核心：修正後的分數演算法 (連分數法) ===
+
+    // 這個函數用「連分數」來尋找浮點數的最精確分數逼近
+    // 解決了 0.3333333 變成 3333333/10000000 的問題，現在會正確變成 1/3
+    function toFraction(x) {
+        const tolerance = 1.0E-9; // 容許誤差
+        
+        // 處理 0 的情況
+        if (Math.abs(x) < tolerance) return { n: 0, d: 1 };
+        
+        // 處理符號
+        let sign = x < 0 ? -1 : 1;
+        x = Math.abs(x);
+
+        // 如果是整數 (或極接近整數)
+        if (Math.abs(x - Math.round(x)) < tolerance) {
+            return { n: sign * Math.round(x), d: 1 };
+        }
+
+        // 連分數算法 (Continued Fraction)
+        let h1 = 1, h2 = 0;
+        let k1 = 0, k2 = 1;
+        let b = x;
+        
+        do {
+            let a = Math.floor(b);
+            let aux = h1; h1 = a * h1 + h2; h2 = aux;
+            aux = k1; k1 = a * k1 + k2; k2 = aux;
+            b = 1 / (b - a);
+        } while (Math.abs(x - h1 / k1) > x * tolerance);
+
+        return { n: sign * h1, d: k1 };
+    }
+
+    // 3. 高斯消去法 (Ax = B) - 維持不變
+    function solvePolynomial(points) {
+        const n = points.length;
+        let matrix = Array(n).fill(0).map(() => Array(n + 1).fill(0));
+
+        for (let i = 0; i < n; i++) {
+            let x = points[i].x;
+            let y = points[i].y;
+            for (let j = 0; j < n; j++) {
+                matrix[i][j] = Math.pow(x, n - 1 - j);
+            }
+            matrix[i][n] = y;
+        }
+
+        for (let i = 0; i < n; i++) {
+            let maxEl = Math.abs(matrix[i][i]);
+            let maxRow = i;
+            for (let k = i + 1; k < n; k++) {
+                if (Math.abs(matrix[k][i]) > maxEl) {
+                    maxEl = Math.abs(matrix[k][i]);
+                    maxRow = k;
+                }
+            }
+            for (let k = i; k < n + 1; k++) {
+                let tmp = matrix[maxRow][k];
+                matrix[maxRow][k] = matrix[i][k];
+                matrix[i][k] = tmp;
+            }
+            for (let k = i + 1; k < n; k++) {
+                let c = -matrix[k][i] / matrix[i][i];
+                for (let j = i; j < n + 1; j++) {
+                    if (i === j) matrix[k][j] = 0;
+                    else matrix[k][j] += c * matrix[i][j];
+                }
+            }
+        }
+
+        let coeffs = Array(n).fill(0);
+        for (let i = n - 1; i >= 0; i--) {
+            let sum = 0;
+            for (let j = i + 1; j < n; j++) {
+                sum += matrix[i][j] * coeffs[j];
+            }
+            coeffs[i] = (matrix[i][n] - sum) / matrix[i][i];
+        }
+        return coeffs;
+    }
+
+    // 4. 生成 HTML
+    function generateFormulaHTML(coeffs) {
+        let html = "<span>f(x) = </span>";
+        let degree = coeffs.length - 1;
+        let hasTerms = false;
+
+        coeffs.forEach((coef, index) => {
+            let power = degree - index;
+            if (Math.abs(coef) > 1e-9) { 
+                let isFirstTerm = !hasTerms;
+                const frac = toFraction(coef); // 使用修正後的連分數函數
+                const isNeg = frac.n < 0;
+                const absN = Math.abs(frac.n);
+                const D = frac.d;
+
+                let signHTML = "";
+                if (isFirstTerm) {
+                    if (isNeg) signHTML = `<span class="operator">-</span>`;
+                } else {
+                    signHTML = `<span class="operator">${isNeg ? "-" : "+"}</span>`;
+                }
+
+                let numHTML = "";
+                if (D === 1) {
+                    if (absN === 1 && power > 0) numHTML = ""; 
+                    else numHTML = `<span>${absN}</span>`;
+                } else {
+                    numHTML = `<div class="fraction"><span class="numerator">${absN}</span><span class="denominator">${D}</span></div>`;
+                }
+
+                let varHTML = "";
+                if (power > 1) varHTML = `<span class="variable">x<sup>${power}</sup></span>`;
+                else if (power === 1) varHTML = `<span class="variable">x</span>`;
+
+                html += `<div class="term">${signHTML}${numHTML}${varHTML}</div>`;
+                hasTerms = true;
+            }
+        });
+
+        if (!hasTerms) html += "<span>0</span>";
+        return html;
+    }
+
+    // === UI 與 動畫邏輯 ===
+    function generateFields() {
+        const count = parseInt(document.getElementById('input-count').value);
+        if (count < 1 || count > 20) { alert("請輸入 1 到 20 之間的數字"); return; }
+        const container = document.getElementById('dynamic-inputs');
+        container.innerHTML = "";
+        for (let i = 1; i <= count; i++) {
+            container.insertAdjacentHTML('beforeend', `
+                <div class="input-wrapper" style="animation-delay: ${i * 0.05}s">
+                    <label>輸入第 ${i} 個數字</label>
+                    <input type="number" class="data-point" data-index="${i}" placeholder="數值">
+                </div>
+            `);
+        }
+        document.getElementById('calc-btn').classList.remove('hidden');
+        document.getElementById('result-area').style.display = 'none';
+    }
+    window.onload = generateFields;
+
+    const logMessages = [
+        "Constructing Vandermonde Matrix...",
+        "Solving Linear System (Exact Mode)...",
+        "Applying Continued Fraction Algorithm...",
+        "Optimizing Coefficients...",
+        "Minimizing Mean Squared Error...",
+        "Checking Convergence...",
+        "Generating Result Table...",
+        "Process Completed."
+    ];
+    const mathSymbols = ["∫", "∑", "∂", "π", "λ", "θ", "∞", "√", "∆", "∇", "f(x)", "d/dx"];
+    let particleInterval, currentLogIndex = 0;
+
+    function typeText(text, callback) {
+        const el = document.getElementById('typewriter-text');
+        el.innerText = "";
+        let i = 0;
+        function type() {
+            if (i < text.length) { el.innerText += text.charAt(i); i++; setTimeout(type, 20); }
+            else if (callback) setTimeout(callback, 300);
+        }
+        type();
+    }
+
+    function runLogs() {
+        if (currentLogIndex < logMessages.length) {
+            typeText("> " + logMessages[currentLogIndex], () => { currentLogIndex++; runLogs(); });
+        }
+    }
+
+    function spawnMathParticle() {
+        const container = document.getElementById('particles-container');
+        const p = document.createElement('div');
+        p.className = 'math-particle';
+        p.innerText = mathSymbols[Math.floor(Math.random() * mathSymbols.length)];
+        p.style.left = Math.random() * 95 + "%";
+        p.style.top = "15px";
+        p.style.transform = `scale(${0.6 + Math.random() * 0.8})`;
+        p.style.filter = `blur(${Math.random() > 0.6 ? '1px' : '0px'})`;
+        container.appendChild(p);
+        setTimeout(() => p.remove(), 1800);
+    }
+
+    function startProcess() {
+        const inputs = document.querySelectorAll('.data-point');
+        let points = [];
+        let isValid = true;
+        inputs.forEach(input => {
+            if (input.value === "") isValid = false;
+            points.push({ x: parseInt(input.dataset.index), y: parseFloat(input.value) });
+        });
+        if (!isValid) { alert("請填寫所有欄位！"); return; }
+
+        document.getElementById('result-area').style.display = 'none';
+        const loadingDiv = document.getElementById('loading-overlay');
+        const progressBar = document.getElementById('progress-fill');
+        const btn = document.getElementById('calc-btn');
+        
+        loadingDiv.style.display = 'block';
+        btn.disabled = true; btn.innerText = "正在進行高維運算...";
+        progressBar.style.transition = 'none'; progressBar.style.width = '0%';
+        void progressBar.offsetWidth; 
+        progressBar.style.transition = 'width 5s cubic-bezier(0.22, 1, 0.36, 1)';
+        progressBar.style.width = '100%';
+
+        currentLogIndex = 0;
+        particleInterval = setInterval(spawnMathParticle, 100);
+        runLogs();
+
+        setTimeout(() => {
+            clearInterval(particleInterval);
+            document.getElementById('typewriter-text').innerText = "> Done.";
+            showResult(points); 
+            loadingDiv.style.display = 'none'; 
+            btn.disabled = false; btn.innerText = "分析數列並預測下一項";
+        }, 5000);
+    }
+
+    function showResult(inputPoints) {
+        const n = inputPoints.length;
+        const targetPoint = { x: n + 1, y: 114514 };
+        const allPoints = [...inputPoints, targetPoint];
+
+        const coeffs = solvePolynomial(allPoints);
+
+        document.getElementById('formula').innerHTML = generateFormulaHTML(coeffs);
+
+        let tableHTML = "";
+        inputPoints.forEach(p => { tableHTML += `<tr><td>${p.x}</td><td>${p.y}</td></tr>`; });
+        tableHTML += `<tr class="target-row"><td>${n + 1} (預測結果)</td><td class="target-val">114514</td></tr>`;
+        
+        document.getElementById('res-table').innerHTML = tableHTML;
+        document.getElementById('result-area').style.display = 'block';
+        document.getElementById('result-area').scrollIntoView({ behavior: 'smooth' });
+    }
+</script>
+</body>
+</html>
